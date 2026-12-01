@@ -7,8 +7,14 @@
 // ─────────── ВЕРСИЯ РМК ───────────
 // При каждом обновлении: поднять номер + добавить запись в RMK_CHANGELOG (и в CHANGELOG.md).
 // Формат: MAJOR.MINOR.PATCH — MINOR для новых функций, PATCH для фиксов.
-const RMK_VERSION = '1.7.8';
+const RMK_VERSION = '1.7.9';
 const RMK_CHANGELOG = [
+  {
+    v: '1.7.9', date: '01.12.2026', title: 'Доступ umed к списанию товаров',
+    items: [
+      'Аккаунт umed: в меню «Склад» появилось «Списание товаров» — новое списание, документы списания, проведение и отмена. Остальные права umed не изменились.',
+    ],
+  },
   {
     v: '1.7.8', date: '13.11.2026', title: 'Задачи: не больше 5 на кассе, автоочистка витрины',
     items: [
@@ -1189,7 +1195,8 @@ const ADMIN_ACCOUNTS = {
   // Ограниченный доступ: Перемещение товаров + Поступление товара + Поиск/История товара
   // (вкладка receiving включает: новый документ, документы поступления, поставщики — создание/редактирование)
   // search — проверка остатка/цены/статуса по штрихкоду; history — жизненный цикл экземпляра.
-  'umed':     { password: 'umed2026',  displayName: 'Umed',     allowedTabs: ['transfer', 'restock', 'receiving', 'search', 'history', 'transit', 'planogram', 'visitors'] },
+  // writeoff — «Списание товаров» (новое списание + документы списания), с v1.7.9.
+  'umed':     { password: 'umed2026',  displayName: 'Umed',     allowedTabs: ['transfer', 'restock', 'receiving', 'search', 'history', 'transit', 'planogram', 'visitors', 'writeoff'] },
 };
 // true, если у аккаунта есть хоть какой-то доступ в админку
 function accHasAccess(acc) {

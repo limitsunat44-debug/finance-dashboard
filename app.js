@@ -12002,7 +12002,7 @@ async function posStopClientCamera() {
 
 // ── Оплата ──
 // ── Виды оплат кассы (без 1С): встроенный список + копия на телефоне ──
-const POS_PAYTYPES_LS = 'pos_paytypes_v3'; // v1.7.10: новая копия — чтобы кассы сразу увидели новые банки
+const POS_PAYTYPES_LS = 'pos_paytypes_v4'; // v1.7.11: новая копия — чтобы кассы сразу увидели новые виды оплат
 const POS_PAYTYPES_DEFAULT = {
     cash: [{ ref: '30cd860d-357a-11ed-8788-40a3ccea3566', name: 'Наличные', kind: 'cash' }],
     cards: [
@@ -12013,6 +12013,7 @@ const POS_PAYTYPES_DEFAULT = {
         ['a12bc3f3-e7ed-11ed-8010-c018500f4abe', 'Alif Salom'],
         // v1.7.10: банки Эсхата, Амонатбанк, ИМОН
         ['c1b7972b-4d24-4fe0-84b6-3fccd0e0ae1b', 'Эсхата'],
+        ['06034918-6c8d-4380-978c-589070599a4b', 'Эсхата кошелёк'],  // v1.7.11
         ['8df4268f-a019-4a63-8c86-37df48dbc4de', 'Амонатбанк'],
         ['23b44334-a207-4720-b2ef-a01caee20cd5', 'ИМОН'],
         ['80977527-3723-11ed-878a-40a3ccea3566', 'Humo'],

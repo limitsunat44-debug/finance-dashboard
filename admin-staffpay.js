@@ -106,7 +106,7 @@ function spayTableHtml() {
       <td class="r tnum">${spayN(net)}</td>
       <td class="c">${x.manual ? '<span class="muted">—</span>' : `<input class="spay-inp pct" type="number" min="0" max="100" step="0.1" data-k="rate" data-ref="${r}" value="${x.ratePct}" title="% бонуса — для новых чеков"><span class="spay-u">%</span>`}</td>
       <td class="r tnum">${spayN(x.bonus)}</td>
-      <td class="r tnum" title="${x.dsProfileName ? 'ОртоCRM: ' + esc(x.dsProfileName) : 'нет привязки к ОртоCRM'}">${x.diagCount ? `${spayN(x.diagBonus)}<div class="spay-hint">${fmtInt(x.diagCount)} шт</div>` : (x.dsProfileId ? '0' : '<span class="muted">—</span>')}</td>
+      <td class="r tnum" title="${esc(x.diagSource || 'DocSales')}">${x.diagCount ? `${spayN(x.diagBonus)}<div class="spay-hint">${fmtInt(x.diagCount)} шт</div>` : ((x.dsProfileId || x.diagSource?.includes('OrtoDoc')) ? '0' : '<span class="muted">—</span>')}</td>
       <td class="r tnum ${x.extraBonus > 0.005 ? 'pos strong' : 'muted'}" title="Выплачено сверх расчёта — считается дополнительным бонусом">${x.extraBonus > 0.005 ? '+' + spayN(x.extraBonus) : '—'}</td>
       <td class="r"><input class="spay-inp" type="number" min="0" step="50" data-k="salary" data-ref="${r}" value="${x.salaryMonthly || 0}" title="Оклад в месяц">${d.months > 1 ? `<div class="spay-hint">×${d.months} = ${spayN(x.salary)}</div>` : ''}</td>
       <td class="r tnum strong">${spayN(x.total)}</td>
@@ -127,7 +127,7 @@ function spayTableHtml() {
     <tbody>${tr || `<tr><td colspan="16" class="tbl-empty">Нет данных за период</td></tr>`}</tbody>
     <tfoot><tr class="spay-total"><td></td><td>Итого</td><td class="r tnum">${spayN(sum('sales'))}</td><td class="c tnum">${fmtInt(sum('receipts'))}</td><td class="r tnum neg">${spayN(sum('returns'))}</td><td class="r tnum">${spayN(sum('sales') - sum('returns'))}</td><td></td><td class="r tnum">${spayN(sum('bonus'))}</td><td class="r tnum">${spayN(sum('diagBonus'))}</td><td class="r tnum pos">${sum('extraBonus') > 0.005 ? '+' + spayN(sum('extraBonus')) : '—'}</td><td class="r tnum">${spayN(sum('salary'))}</td><td class="r tnum">${spayN(sum('total'))}</td><td class="r tnum">${spayN(sum('paidOut'))}</td><td class="r tnum pos">${spayN(sum('rest'))}</td><td></td><td></td></tr></tfoot>
   </table></div>
-  ${d.dsError ? `<div class="spay-warn">Диагностики из ОртоCRM не загрузились: ${esc(d.dsError)}</div>` : ''}<div class="spay-note">Диагностика — завершённые визиты в ОртоCRM (docsales2), сотрудник сопоставляется по имени (привязку можно изменить в карточке). % бонуса — для новых чеков (уже начисленные не пересчитываются). Оклад — сумма в месяц. «Выплачено» можно исправить вручную: разница сама добавится или уберётся из расходов. Выплачено больше расчёта — разница показывается как «Доп. бонус», а не минус. Каждая выплата попадает в «Финансы → Расходы», категория «Зарплаты».</div>`;
+  ${d.dsError ? `<div class="spay-warn">Диагностики из ОртоCRM не загрузились: ${esc(d.dsError)}</div>` : ''}<div class="spay-note">Диагностика: завершённые визиты. Для Шарипова Ахрора с 01.12.2026 источник OrtoDoc, для остальных сотрудников — DocSales. % бонуса — для новых чеков (уже начисленные не пересчитываются). Оклад — сумма в месяц. «Выплачено» можно исправить вручную: разница сама добавится или уберётся из расходов. Выплачено больше расчёта — разница показывается как «Доп. бонус», а не минус. Каждая выплата попадает в «Финансы → Расходы», категория «Зарплаты».</div>`;
 }
 
 function spayPayoutsHtml() {
@@ -293,7 +293,7 @@ function spayProfRender() {
     const dsOpts = `<option value="" ${!x.dsLink ? 'selected' : ''}>Авто по имени${x.dsProfileName && !x.dsLink ? ' (' + esc(x.dsProfileName) + ')' : ''}</option><option value="none" ${x.dsLink === 'none' ? 'selected' : ''}>Не учитывать диагностики</option>` + (D.dsProfiles || []).map(pp => `<option value="${esc(pp.id)}" ${x.dsLink === pp.id ? 'selected' : ''}>${esc(pp.name)} — ${fmtInt(pp.diag)} за период</option>`).join('');
     body = `<div class="spay-form">
       <label class="spay-lbl">Должность</label><input class="finput" id="spfPos" value="${esc(x.position || '')}" placeholder="Продавец-консультант">
-      <label class="spay-lbl">Аккаунт в ОртоCRM (откуда берутся диагностики)</label><select class="fselect" id="spfDs">${dsOpts}</select>
+      <label class="spay-lbl">${x.diagSource?.includes('OrtoDoc') ? 'OrtoDoc · sharipov с 01.12.2026. Привязка DocSales ниже действует только на более ранние визиты.' : 'Аккаунт в DocSales для диагностик'}</label><select class="fselect" id="spfDs">${dsOpts}</select>
       ${x.manual ? `<label class="spay-lbl">Магазин (для расхода)</label><select class="fselect" id="spfShop">${shopOpts}</select>` : ''}
       <label class="spay-lbl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="spfHide" ${x.hidden ? 'checked' : ''}> Скрыть из списка (уволен / не работает)</label>
       <div class="spay-mf"><button class="btn btn-primary" id="spfSave">Сохранить</button></div></div>`;
@@ -352,7 +352,7 @@ function spayRatesModal() {
   const r = (SPAY.data && SPAY.data.rates) || { diag: 5, docsale: 5 };
   const m = spayModal(`
     <div class="spay-mh"><div><h3>Ставки бонусов</h3><div class="muted">Действуют на весь выбранный период</div></div><button class="spay-x" data-close>✕</button></div>
-    <label class="spay-lbl">Диагностика — с. за каждую (ОртоCRM)</label><input class="finput" id="srDiag" type="number" min="0" step="0.5" value="${r.diag}">
+    <label class="spay-lbl">Диагностика — с. за каждый завершённый визит</label><input class="finput" id="srDiag" type="number" min="0" step="0.5" value="${r.diag}">
     <div class="spay-note">% от продаж задаётся каждому продавцу в таблице.</div>
     <div class="spay-mf"><button class="btn btn-ghost" data-close>Отмена</button><button class="btn btn-primary" id="srGo">Сохранить</button></div>`, 'sm');
   m.ov.querySelector('#srGo').onclick = async () => {

@@ -11128,7 +11128,7 @@ function posAddToCart(it) {
             name: it.name, sizeLabel: it.sizeLabel || null,
             price: Number(it.price) || 0, qty: 1, discountPct: 0,
             productC1Ref: it.productC1Ref, charC1Ref: it.charC1Ref || null,
-            variantId: it.variantId || null,
+            variantId: it.variantId || null, noDiscount: it.noDiscount,
             warehouseC1Ref: it.warehouseC1Ref || posShopWh() || null,
             // v1.2.20: по требованию — НИКАКИХ плашек. Предупреждение о нулевом
             // остатке погашено (раньше показывали «Нет на складе… 0 шт.»).
@@ -11161,7 +11161,7 @@ function posAddToCart(it) {
         barcode: it.barcode, uniqueBarcode: null,
         scans: [it.barcode],
         name: it.name, sizeLabel: it.sizeLabel || null,
-        price: Number(it.price) || 0, qty: 1, discountPct: 0,
+        price: Number(it.price) || 0, qty: 1, discountPct: 0, noDiscount: it.noDiscount,
         productC1Ref: it.productC1Ref, charC1Ref: it.charC1Ref || null,
         warehouseC1Ref: it.warehouseC1Ref || posShopWh() || null,
         warning: it.warning || null,
@@ -11391,10 +11391,24 @@ function posFloor10(x) {
 // Чистая цена позиции.
 // Если на позиции включена скидка 5% — берём цену со скидкой и ОКРУГЛЯЕМ ВНИЗ до 10.
 // Из-за округления фактическая скидка получается чуть больше 5% — это ожидаемо.
+function posAccessoryNoDiscount(name, category = '', type = '') {
+    const n = String(name || '').toLowerCase().replace(/ё/g, 'е').trim();
+    const t = String(type || '').toLowerCase().replace(/ё/g, 'е');
+    const shoe = /^обувь |кроссов|ботин|полубот|сандал|туфл|босонож|мокасин|тапоч|сапог|кеды|полусап|сланц|сабо|шлепан/;
+    if (shoe.test(n) && !/стельк[аи] для|вкладыш для/.test(n)) return false;
+    const accessory = /стельк|супинатор|подпят|вкладыш|межпальц|разделитель пальц|напальч|корсет|бандаж|ортез|наколен|налокот|реклинатор|брейс|шина |воротник шанца|корректор для пятки|тейп|аппликатор|тренажер|дарсонваль|корректор осанки|компресс|компрес[. ]|подушк|сидушк|массаж|полусфер|коврик|вальгус|hallux|ортопедическ.{0,4} аксессуар/;
+    return /(?:^|[^a-z])(?:vizor|визор|ice?men|айсмен)(?:[^a-z]|$)/i.test(n) ||
+        /^(?:kolemens\s+\d|ortholand ml-1003|задник 123|ложка дерев|бамбуковая палочка|валик$|детский шлем для головы)/.test(n) ||
+        accessory.test(n) || (!shoe.test(t) && (accessory.test(t) || accessory.test(String(category || '').toLowerCase())));
+}
+function posNoDiscount(l) {
+    return !!(l && (l.noDiscount ?? posAccessoryNoDiscount(l.name)));
+}
 function posLineNet(l) {
     const gross = l.price * l.qty;
     // Услуга: цена фиксирована, НИКАКИЕ скидки не действуют (ни 5%, ни по карте).
-    if (posLineIsService(l)) return Math.max(0, gross);
+    if (l.isGift) return 0;
+    if (posLineIsService(l) || posNoDiscount(l)) return Math.max(0, gross);
     // Пронатор: фиксированная цена 30 с. без какой-либо скидки.
     if (l.pronation) return Math.max(0, gross);
     if ((l.discountPct || 0) > 0) {
@@ -11458,14 +11472,14 @@ function posTotals() {
     POS.cart.forEach(l => {
         gross += l.price * l.qty;
         const net = posLineNet(l);
-        if (posLineIsService(l) || l.pronation) noDiscNet += net;
+        if (posLineIsService(l) || l.pronation || posNoDiscount(l)) noDiscNet += net;
         else discNet += net;
     });
     const cartPct = posCartDiscPct();
     const beforeReward = Math.round(discNet * (1 - cartPct / 100)) + Math.round(noDiscNet);
     // Reward-код orto.cards — фиксированная скидка (напр. 100 с.) на весь чек, поверх остальных.
     const rewardVal = (POS.reward && Number(POS.reward.value)) || 0;
-    const reward = Math.min(rewardVal, beforeReward);   // не уводим итог ниже 0
+    const reward = Math.min(rewardVal, Math.max(0, Math.round(discNet * (1 - cartPct / 100))));
     // Ручная скидка суммой (только администратор кассы) — не распространяется на услуги/пронатор.
     const eligible = Math.max(0, Math.round(discNet * (1 - cartPct / 100)) - reward);
     const manualWanted = posIsKassaAdmin() ? Math.max(0, Number(POS.manualDisc) || 0) : 0;
@@ -11491,7 +11505,7 @@ function posRenderCart() {
         const oos = posLineOutOfStock(l);
         div.className = 'pos-line' + (l.key === POS.activeKey ? ' active' : '') + (oos ? ' oos' : '');
         div.onclick = () => { POS.activeKey = l.key; posRenderCart(); };
-        const discTag = l.discountPct ? ` <span class="pos-disc-tag">−${l.discountPct}%</span>` : '';
+        const discTag = l.discountPct && (l.isGift || !posNoDiscount(l)) ? ` <span class="pos-disc-tag">−${l.discountPct}%</span>` : '';
         const priceInfo = `${posMoney(l.price)}${l.qty > 1 ? ' × ' + l.qty : ''}${discTag}`;
         const warnText = l.warning || (oos ? 'Не числится на складе этой кассы' : null);
         // список отсканированных штрихкодов (последние 4 цифры)
@@ -11831,10 +11845,12 @@ function posApply5Item() {
     const l = POS.cart.find(x => x.key === POS.activeKey) || POS.cart[POS.cart.length - 1];
     if (!l) { posError('Сначала отсканируйте товар.'); return; }
     if (l.isGift) { posError('Подарок уже идёт по 0 — скидка не нужна.'); return; }
+    if (posNoDiscount(l)) { posError('На этот товар скидки не действуют.'); return; }
     l.discountPct = l.discountPct >= 5 ? 0 : 5; // повторное нажатие снимает
     posRenderCart();
 }
 function posApply5Cart() {
+    if (!POS.cartDiscountPct && !POS.cart.some(l => !posNoDiscount(l) && !posLineIsService(l) && !l.pronation && !l.isGift)) { posError('В чеке нет товаров для скидки.'); return; }
     POS.cartDiscountPct = POS.cartDiscountPct >= 5 ? 0 : 5;
     posRenderTotals();
 }
@@ -12271,7 +12287,7 @@ function posShowReceipt() {
         const net = posLineNet(l);
         itemsHtml += `<div class="pr-item">
             <div class="pr-line"><span>${i + 1}. ${posEsc(l.name)}</span></div>
-            <div class="pr-line"><span>&nbsp;&nbsp;${posMoney(l.price)} × ${l.qty}${l.discountPct ? ' <span class="pr-disc">(−' + l.discountPct + '%)</span>' : ''}</span><span>${posMoney(net)}</span></div>
+            <div class="pr-line"><span>&nbsp;&nbsp;${posMoney(l.price)} × ${l.qty}${l.discountPct && (l.isGift || !posNoDiscount(l)) ? ' <span class="pr-disc">(−' + l.discountPct + '%)</span>' : ''}</span><span>${posMoney(net)}</span></div>
         </div>`;
     });
     let payHtml = '';
@@ -12330,8 +12346,8 @@ async function posConfirmSale() {
         // скидка на чек (клиент + ручные 5%) — размазываем по позициям как доп. %
         const cartPct = posCartDiscPct();
         if (cartPct > 0) {
-            items.forEach(it => {
-                if (it.pronation) return;   // пронатор — фикс 30 с., скидка на чек не применяется
+            items.forEach((it, i) => {
+                if (posNoDiscount(POS.cart[i]) || it.pronation) return;
                 if (it.isService) return;   // услуга — фикс-цена, НИКАКИЕ скидки (ни 5%, ни по карте)
                 const combined = 1 - (1 - (it.discountPct || 0) / 100) * (1 - cartPct / 100);
                 it.discountPct = Math.round(combined * 10000) / 100; // до 2 знаков
@@ -12356,7 +12372,7 @@ async function posConfirmSale() {
             // Reward-код orto.cards — ФИКС. скидка (напр. 100 с.) на весь чек.
             // Передаём в backend, чтобы он размазал её по позициям и итог чека (total)
             // совпал с фактически оплаченной суммой (grand), а не остался = сумме без reward.
-            rewardValue: (POS.reward && Number(POS.reward.value)) || 0,
+            rewardValue: posTotals().reward,
             // Ручная скидка суммой — только администратор кассы (сервер проверяет токен).
             manualDiscount: posIsKassaAdmin() ? (posTotals().manual || 0) : 0,
             adminToken: posIsKassaAdmin() ? posKassaAdminToken() : null,
@@ -12388,7 +12404,7 @@ async function posConfirmSale() {
         // Reward-код orto.cards: гасим ПОСЛЕ успешного проведения чека (продажа первична).
         // Ошибка погашения НЕ откатывает продажу — код останется активным (безопасно).
         let rewardWarn = '';
-        if (POS.reward && POS.reward.code) {
+        if (POS.reward && POS.reward.code && body.rewardValue > 0) {
             try {
                 const rr = await posApiTimeout('?action=reward-redeem', {
                     method: 'POST',
@@ -13229,7 +13245,8 @@ function pmobRenderLines() {
         const isSvc = (l.kind === 'service') || !!l.isService;
         const isSup = posIsSupinator(l);
         // У пронатора и услуги скидка позиции не действует — кнопку 5% прячем
-        const hasDisc = !isGift && !isPron && !isSvc && (l.discountPct || 0) >= 5;
+        const locked = posNoDiscount(l);
+        const hasDisc = !locked && !isGift && !isPron && !isSvc && (l.discountPct || 0) >= 5;
         const di = posLineDiscInfo(l);
         // Фактический % скидки (после округления вниз): 1 знак, без лишнего .0
         const realPct = di.pct % 1 === 0 ? String(Math.round(di.pct)) : di.pct.toFixed(1);
@@ -13244,7 +13261,7 @@ function pmobRenderLines() {
               ${warn ? `<div class="pmob-line-warn">⚠️ ${posEsc(warn)}</div>` : ''}
               ${isGift
                 ? `<div class="pmob-line-gift" style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;background:#dcfce7;color:#166534;font-size:12px;font-weight:700;">🎁 подарок · 0 с.</div>`
-                : ((isPron || isSvc) ? '' : `<button type="button" class="pmob-line-disc${hasDisc ? ' on' : ''}"
+                : ((isPron || isSvc || locked) ? (locked ? '<small class="pmob-line-sub">Без скидок</small>' : '') : `<button type="button" class="pmob-line-disc${hasDisc ? ' on' : ''}"
                       title="Скидка 5% на эту позицию (с округлением вниз до 10)">${hasDisc ? '−5%' : '5%'}</button>`)
               + `${hasDisc ? `<div class="pmob-line-discinfo">Скидка: −${pmobMoney(di.amount)} · ${realPct}%</div>` : ''}`}
               ${isSup ? `<button type="button" class="pmob-line-pron${isPron ? ' on' : ''}" title="Продать как пронатор по 30 с.">${isPron ? '✅ Пронатор 30 с. · отмена' : '🔁 Пронатор — 30 с.'}</button>` : ''}
@@ -13291,7 +13308,7 @@ function pmobRenderPromo(box) {
 // Скидка 5% на КОНКРЕТНУЮ позицию (повторное нажатие снимает).
 function pmobToggleLineDisc(key) {
     const l = POS.cart.find(x => x.key === key);
-    if (!l || l.isGift || l.pronation) return;   // пронатор — фикс 30 с., скидка не применяется
+    if (!l || l.isGift || l.pronation || posNoDiscount(l)) return;
     l.discountPct = (l.discountPct || 0) >= 5 ? 0 : 5;
     POS.activeKey = key;
     posRenderCart();   // общая перерисовка: ПК-корзина + итоги + мобильный список
@@ -14226,7 +14243,7 @@ function pmobCaptureSale(meta) {
         payments: (POS._payments || []).map(p => ({ name: p.payName || 'Оплата', amount: Number(p.amount) || 0 })),
         lines: POS.cart.map(l => {
             const di = posLineDiscInfo(l);
-            return { name: l.name, qty: l.qty, price: l.price, net: di.net, hasDisc: (l.discountPct || 0) > 0, discAmount: di.amount, discPct: di.pct };
+            return { name: l.name, qty: l.qty, price: l.price, net: di.net, hasDisc: di.amount > 0, discAmount: di.amount, discPct: di.pct };
         }),
     };
 }

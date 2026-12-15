@@ -20,7 +20,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 
-    <link rel="stylesheet" href="style.css?v=20261101-131500">
+    <link rel="stylesheet" href="style.css?v=20261215-1">
     <link rel="stylesheet" href="tasks-kassa.css?v=20261101-7">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -2415,6 +2415,20 @@
                 <p class="pmob-hint">Услуга добавляется в чек как обычная позиция — без штрихкода и остатка. Количество можно менять в чеке.</p>
               </section>
 
+              <section class="pmob-screen" id="pmobScreenOrigin" style="display:none;" aria-labelledby="pmobOriginTitle">
+                <div class="pmob-sub-head">
+                  <button type="button" class="pmob-origin-link" id="pmobOriginBack">‹ К чеку</button>
+                  <strong>Оформление</strong><b id="pmobOriginTotal"></b>
+                </div>
+                <h2 id="pmobOriginTitle">Откуда вы о нас узнали?</h2>
+                <p id="pmobOriginHint"></p>
+                <div id="pmobOriginChoices" class="pmob-origin-grid"></div>
+                <label class="pmob-origin-again"><input type="checkbox" id="pmobOriginAgain">Уже покупал у нас</label>
+                <div class="pmob-origin-grid">
+                  <button type="button" id="pmobOriginDecline">Не ответил</button>
+                  <button type="button" id="pmobOriginSkip">Пропустить</button>
+                </div>
+              </section>
               <!-- ЭКРАН 4: оплата -->
               <section class="pmob-screen" id="pmobScreenPay" style="display:none;">
                 <div class="pmob-sub-head">
@@ -2425,6 +2439,10 @@
                 <div class="pmob-pay-sum">
                   <div class="pmob-pay-cap">К оплате</div>
                   <div class="pmob-pay-grand" id="pmobPayGrand">0 с.</div>
+                </div>
+                <div id="pmobOriginSummary" hidden>
+                  <div><small>Откуда узнали</small><b id="pmobOriginLabel"></b><small id="pmobOriginRepeat"></small></div>
+                  <button type="button" class="pmob-origin-link" id="pmobOriginEdit">Изменить</button>
                 </div>
                 <div class="pmob-pay-list" id="pmobPayList"></div>
 
@@ -3278,8 +3296,8 @@
             </div>
         </div>
 	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script>window.__APP_BUILD = '20261101-131500';</script>
-    <script src="app.js?v=20261211-2"></script>
+    <script>window.__APP_BUILD = '20261215-1';</script>
+    <script src="app.js?v=20261215-1"></script>
     <script src="tasks-kassa.js?v=20261101-7"></script>
 
     <!-- ═══════════════════════════════════════════════════════════════ -->

@@ -11576,6 +11576,7 @@ function posRenderCart() {
 
 function posRemoveLine(key) {
     POS.cart = POS.cart.filter(l => l.key !== key);
+    if (!POS.cart.length) POS.originAnswer = null;
     if (POS.activeKey === key) POS.activeKey = POS.cart.length ? POS.cart[POS.cart.length - 1].key : null;
     posRenderCart();
 }
@@ -12368,6 +12369,7 @@ async function posConfirmSale() {
             doctorC1Ref: (POS.doctor && POS.doctor.c1_ref) || null,
             doctorCode: (POS.doctor && POS.doctor.card_code) || null,
             doctorName: (POS.doctor && POS.doctor.full_name) || null,
+            ...(POS.originAnswer ? { acquisition: POS.originAnswer } : {}),
             items,
             // Reward-код orto.cards — ФИКС. скидка (напр. 100 с.) на весь чек.
             // Передаём в backend, чтобы он размазал её по позициям и итог чека (total)
@@ -12431,6 +12433,7 @@ async function posConfirmSale() {
 }
 
 function posResetSale() {
+    POS.originAnswer = null;
     POS.cart = []; POS.activeKey = null; POS.doctor = null; POS.client = null;
     POS.cartDiscountPct = 0; POS._payments = null; POS.reward = null; POS.manualDisc = 0;
     const dc = document.getElementById('posDoctorChosen'); if (dc) dc.style.display = 'none';
@@ -13124,6 +13127,7 @@ function pmobRestoreBtn(show) {
 
 // Экраны оверлея и то, какая кнопка нижней навигации для них активна.
 const PMOB_SCREENS = {
+    origin: 'pmobScreenOrigin',
     cart: 'pmobScreenCart',
     pay: 'pmobScreenPay',
     more: 'pmobScreenMore',
@@ -13139,6 +13143,7 @@ const PMOB_SCREENS = {
     earnings: 'pmobScreenEarnings',
 };
 const PMOB_NAV_OF = {
+    origin: 'pay',
     cart: 'cart', card: 'cart', doctor: 'cart', service: 'cart', pay: 'pay', more: 'more', search: 'more', history: 'more',
     return: 'return', retitem: 'return', retdone: 'return', saledone: 'cart', earnings: 'more',
 };
@@ -14014,6 +14019,46 @@ function pmobToast(title, sub, isError) {
     POS.mobToastTimer = setTimeout(() => el.classList.remove('show'), isError ? 2600 : 1600);
 }
 
+const PMOB_ORIGINS = [
+    ['doctor','Врач','M5 3v5a5 5 0 0010 0V3M4 3h3m6 0h3M10 13v3a5 5 0 0010 0v-3 M20 13a2 2 0 100-4 2 2 0 000 4'],
+    ['instagram','Instagram','M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4 M16 12a4 4 0 11-8 0 4 4 0 018 0 M17.5 6.5h.1'],
+    ['friends','Знакомые','M12 8a4 4 0 11-8 0 4 4 0 018 0M2 21v-2q0-5 6-5t6 5v2M16 4a4 4 0 010 8m1 3q5 0 5 6'],
+    ['whatsapp','WhatsApp','M4 16a9 9 0 111 2L2 21z M8 8q1 6 7 7l1-2-2-1-1 1-3-3 1-1-2-2z'],
+    ['walk_in','Проходил мимо','M14 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0M6 12l2-4 5-1 2 5h4M12 8l-2 7 5 2 1 5M10 15l-5 6'],
+    ['search','Поиск в интернете','M17 10a7 7 0 11-14 0 7 7 0 0114 0m-2 5 6 6'],
+    ['school','Школа / детсад','M2 10l10-7 10 7M5 9v12h14V9M10 21v-7h4v7M12 8v2'],
+    ['pharmacy','Аптека','M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
+    ['outreach','Выездная встреча','M3 6h12v12H3zM15 10h4l3 4v4h-7M8 19a2 2 0 11-4 0 2 2 0 014 0m12 0a2 2 0 11-4 0 2 2 0 014 0'],
+    ['other','Другое','M5 12h.5m6.5 0h.5m6.5 0h.5'],
+];
+function pmobAskOrigin() {
+    const prev = POS.originAnswer;
+    const suggest = !!POS.doctor && !prev;
+    pmobEl('pmobOriginTotal').textContent = pmobMoney(posTotals().grand);
+    pmobEl('pmobOriginHint').textContent = suggest ? 'В чеке есть врач. Уточните источник у покупателя.' : 'Выберите один ответ покупателя';
+    pmobEl('pmobOriginAgain').checked = !!prev?.repeat;
+    const grid = pmobEl('pmobOriginChoices');
+    grid.replaceChildren();
+    for (const [code, label, icon] of PMOB_ORIGINS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', String(prev?.code === code));
+        if (suggest && code === 'doctor') btn.className = 'suggested';
+        btn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon+'"/></svg>';
+        btn.append(label);
+        btn.onclick = () => pmobChooseOrigin(code);
+        grid.append(btn);
+    }
+    pmobEl('pmobOriginDecline').setAttribute('aria-pressed', String(prev?.code === 'declined'));
+    pmobEl('pmobOriginSkip').setAttribute('aria-pressed', String(prev?.code === 'skipped'));
+    pmobShow('origin');
+    pmobEl('pmobScreenOrigin').scrollTop = 0;
+}
+function pmobChooseOrigin(code) {
+    if (POS.mobScreen !== 'origin' || !POS.cart.length || pmobEl('pmobToPay').dataset.busy === '1') return;
+    POS.originAnswer = { code, repeat: pmobEl('pmobOriginAgain').checked };
+    pmobOpenPay();
+}
 // ── Экран 4: оплата (виды оплат — наши, из 1С) ──
 async function pmobOpenPay() {
     const err = pmobEl('pmobPayError');
@@ -14029,6 +14074,10 @@ async function pmobOpenPay() {
         return;
     }
     const payBtn = pmobEl('pmobToPay');
+    if (!POS.originAnswer && pmobEl('pmobScreenOrigin')) {
+        if (POS.mobScreen !== 'origin') pmobAskOrigin();
+        return;
+    }
     if (payBtn && payBtn.dataset.busy === '1') return;           // защита от двойного нажатия
     if (payBtn) { payBtn.dataset.busy = '1'; payBtn.dataset.txt = payBtn.textContent; payBtn.textContent = 'Открываю оплату…'; payBtn.disabled = true; }
     try {
@@ -14040,7 +14089,18 @@ async function pmobOpenPay() {
     if (modal) modal.style.display = 'none';       // ПК-модаль на мобиле не показываем
     pmobCloseMix();                                // сброс панели смешанной оплаты
     pmobRenderPayList();
+    const answer = POS.originAnswer;
+    const summary = pmobEl('pmobOriginSummary');
+    if (summary) {
+        summary.hidden = !answer;
+        if (answer) {
+            pmobEl('pmobOriginLabel').textContent = PMOB_ORIGINS.find(o => o[0] === answer.code)?.[1] ||
+                (answer.code === 'declined' ? 'Не ответил' : 'Вопрос пропущен');
+            pmobEl('pmobOriginRepeat').textContent = answer.repeat ? 'Повторная покупка' : '';
+        }
+    }
     pmobShow('pay');
+    pmobEl('pmobScreenPay').scrollTop = 0;
 }
 
 function pmobPayIcon(name) {
@@ -14095,6 +14155,7 @@ function pmobRenderPayList() {
 
 // Открыть панель смешанной оплаты.
 function pmobOpenMix() {
+    if (pmobEl('pmobOriginEdit')) pmobEl('pmobOriginEdit').hidden = true;
     const err = pmobEl('pmobPayError');
     if (err) err.style.display = 'none';
     posPopulateCardSelects();
@@ -14160,6 +14221,7 @@ function pmobMixAddBank() {
 
 // Закрыть панель, вернуться к списку способов.
 function pmobCloseMix() {
+    if (pmobEl('pmobOriginEdit')) pmobEl('pmobOriginEdit').hidden = false;
     const panel = pmobEl('pmobMixPanel');
     if (panel) panel.style.display = 'none';
     const list = pmobEl('pmobPayList');
@@ -15636,6 +15698,10 @@ function pmobBindEvents() {
     on('pmobCamFlip', pmobFlipCamera);
     on('pmobTorch', pmobToggleTorch);
     on('pmobToPay', pmobOpenPay);
+    on('pmobOriginBack', () => pmobShow('cart'));
+    on('pmobOriginEdit', pmobAskOrigin);
+    on('pmobOriginDecline', () => pmobChooseOrigin('declined'));
+    on('pmobOriginSkip', () => pmobChooseOrigin('skipped'));
     on('pmobPayBack', () => { pmobCloseMix(); pmobShow('cart'); });
     // смешанная оплата
     const mixCash = pmobEl('pmobMixCash');

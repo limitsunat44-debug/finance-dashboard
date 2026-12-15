@@ -4058,6 +4058,25 @@ body.pmob-on { overflow: hidden; }
 .pmob-pay-cap { font-size: 14px; font-weight: 600; color: var(--pm-muted); }
 .pmob-pay-grand { margin-top: 6px; font-size: 36px; font-weight: 900; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
 .pmob-pay-list { display: flex; flex-direction: column; gap: 10px; }
+#pmobScreenOrigin .pmob-sub-head { justify-content:space-between; font-size:14px; }
+#pmobOriginTitle { font-family:inherit; font-weight:800; line-height:1.25; font-size:clamp(18px,5.2vw,22px); margin:18px 0 5px; color:var(--pm-ink); }
+#pmobOriginHint { font-size:13px; margin:0 0 16px; color:#536968; }
+.pmob-origin-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.pmob-origin-grid button,.pmob-origin-link { display:flex; align-items:center; justify-content:center; border:0; border-radius:12px; padding:8px; background:var(--pm-soft); color:#415958; font:inherit; font-size:14px; font-weight:650; min-height:46px; cursor:pointer; }
+.pmob-origin-link { background:transparent; color:#10753f; padding:4px; }
+.pmob-origin-link[hidden] { display:none; }
+#pmobOriginChoices button { background:white; border:1px solid #d9e6e2; justify-content:flex-start; gap:8px; text-align:left; min-height:54px; line-height:1.2; color:var(--pm-ink); }
+#pmobOriginChoices svg { background:#e8f8ef; color:#128547; width:31px; height:31px; flex:none; padding:6px; box-sizing:border-box; border-radius:9px; }
+#pmobOriginChoices button.suggested, #pmobOriginChoices button:active, #pmobScreenOrigin button[aria-pressed=true] { background:#ecfbf2; border:1px solid var(--pm-green); color:#116336; }
+.pmob-origin-again { display:flex; align-items:center; gap:10px; padding:16px 2px; font-size:15px; cursor:pointer; }
+.pmob-origin-again input { accent-color:var(--pm-green); margin:0; width:20px; height:20px; }
+#pmobOriginSummary:not([hidden]) { display:flex; align-items:center; justify-content:space-between; border-block:1px solid var(--pm-line); padding:7px 0; margin-bottom:12px; }
+#pmobOriginSummary small { display:block; color:#536968; font-size:12px; }
+@media(max-width:370px) {
+  #pmobScreenOrigin { padding-inline:10px; }
+  #pmobOriginChoices button { padding:5px; font-size:12px; gap:5px; min-height:46px; }
+  #pmobOriginChoices svg { width:26px; height:26px; padding:4px; }
+}
 .pmob-pay-item {
     display: flex; align-items: center; gap: 13px; width: 100%;
     padding: 16px; border: 1px solid var(--pm-line); border-radius: 16px;

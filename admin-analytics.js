@@ -275,7 +275,7 @@ function rtSide(r) {
 }
 
 // ═════════════ 3) ЧЕКИ ПРОДАЖ (детально, в стиле «Возвратов») ═════════════
-const SL = { from: '', to: '', wh: '', seller: '', method: '', status: '', doctor: '', client: '', no: '', q: '', page: 1, per: 20, sel: '', data: null };
+const SL = { from: '', to: '', wh: '', seller: '', method: '', status: '', doctor: '', origin: '', client: '', no: '', q: '', page: 1, per: 20, sel: '', data: null };
 const SL_ST = { paid: ['Оплачен', 'ok'], partial: ['Частичный возврат', 'am'], returned: ['Возвращён', 'no'], voided: ['Аннулирован', 'gr'] };
 async function renderSales2(force) {
   const box = $('rcBody'); if (!box) return;
@@ -290,6 +290,7 @@ async function renderSales2(force) {
 function slFiltered() {
   const f = SL; const s = (x) => String(x || '').toLowerCase();
   return SL.data.receipts.filter(r => {
+    if (f.origin && slOriginKey(r) !== f.origin) return false;
     if (f.seller && r.seller !== f.seller) return false;
     if (f.method && !r.pays.some(p => p.label === f.method)) return false;
     if (f.status === 'edited') { if (!r.edited) return false; } else if (f.status === 'disc') { if (!(r.disc > 0)) return false; } else if (f.status && r.status !== f.status) return false;
@@ -325,6 +326,7 @@ function slDraw() {
       <div class="an-f"><label>Способ оплаты</label><select class="fselect" id="slMethod">${opt(methods, SL.method, 'Все способы')}</select></div>
       <div class="an-f"><label>Статус</label><select class="fselect" id="slStatus"><option value="">Все статусы</option>${stOpts.map(([k, l]) => `<option value="${k}" ${SL.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="an-f"><label>Врач</label><select class="fselect" id="slDoc"><option value="">Все чеки</option><option value="__any" ${SL.doctor === '__any' ? 'selected' : ''}>Только с врачом</option><option value="__none" ${SL.doctor === '__none' ? 'selected' : ''}>Без врача</option>${doctors.map(x => `<option ${SL.doctor === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+      <div class="an-f"><label for="slOrigin">Откуда узнали о нас</label><select class="fselect" id="slOrigin"><option value="">Все ответы</option>${Array.from(SL_ORIGINS, ([key, label]) => `<option value="${key}" ${SL.origin === key ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></div>
       <div class="an-f"><label>Клиент</label><input class="finput" id="slClient" value="${esc(SL.client)}" placeholder="🔍 ФИО, телефон, номер карты…"></div>
       <div class="an-f"><label>Номер чека</label><input class="finput" id="slNo" value="${esc(SL.no)}" placeholder="RMK-…"></div>
       <div class="an-f"><label>Товар</label><input class="finput" id="slQ" value="${esc(SL.q)}" placeholder="🔍 Название, артикул, штрихкод…"></div>
@@ -341,6 +343,7 @@ function slDraw() {
     </div>
     ${d.payMethods.length ? `<div class="an-reasons">${d.payMethods.map(x => `<button data-slm="${esc(x.label)}" class="${SL.method === x.label ? 'on' : ''}">${rtPayIc(x.label)} ${esc(x.label)} <b>${x.count}</b> <span>${anS(x.sum)}</span></button>`).join('')}</div>` : ''}
     <div class="card card-pad">
+      ${SL.origin ? `<p role="status">Откуда узнали о нас: <b>${esc(SL_ORIGINS.get(SL.origin))}</b> · Чеков: <b>${rows.length}</b> · Сумма без аннулированных: <b>${anS(fsum)}</b></p>` : ''}
       <div class="tbl-wrap"><table class="tbl an-tbl an-rtt"><thead><tr><th>Чек</th><th>Товары</th><th class="r">Кол-во</th><th class="r">Сумма</th><th>Способ оплаты</th><th>Продавец</th><th>Врач</th><th>Клиент</th><th>Статус</th></tr></thead>
       <tbody>${page.map(r => { const st = SL_ST[r.status] || [r.status, 'gr']; const i0 = r.items[0] || { name: 'Товар', size: '' }; return `<tr data-slid="${esc(r.id)}" class="${SL.sel === r.id ? 'on' : ''}${r.status === 'voided' ? ' an-void' : ''}">
         <td class="nw"><b>${esc(r.no || '—')}</b><div class="muted sm">${dushTime(r.at, true)}</div><div class="muted sm">${esc(r.shop)}</div></td>
@@ -352,7 +355,7 @@ function slDraw() {
         <td>${r.client ? esc(r.client.name || r.client.phone || 'карта') : '<span class="muted">—</span>'}
           <div class="sm"><span class="muted">Откуда узнали: </span>${esc(slOrigin(r))}</div>
           ${r.repeatPurchase === true ? '<div class="sm">Повторная покупка</div>' : ''}</td>
-        <td><span class="an-st ${st[1]}">${st[0]}</span>${r.edited ? '<div><span class="an-st gr sm2">изменён</span></div>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="tbl-empty">За выбранный период чеков нет</td></tr>'}</tbody></table></div>
+        <td><span class="an-st ${st[1]}">${st[0]}</span>${r.edited ? '<div><span class="an-st gr sm2">изменён</span></div>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="tbl-empty">По выбранным условиям чеков нет</td></tr>'}</tbody></table></div>
       <div class="an-pager"><span class="muted">Показано ${rows.length ? (SL.page - 1) * SL.per + 1 : 0}–${Math.min(rows.length, SL.page * SL.per)} из ${rows.length} · на сумму ${anS(fsum)}</span><span class="an-pages">${pagesBtns}</span>
         <label class="muted">Показывать по <select class="fselect an-per" id="slPer">${[10, 20, 50, 100].map(n => `<option ${SL.per === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
     </div>
@@ -362,11 +365,11 @@ function slDraw() {
   const val = (id) => ($(id) || {}).value || '';
   on('slApply', 'click', () => {
     const nf = val('slFrom'), nt = val('slTo'), nw = val('slWh'); const reload = nf !== SL.from || nt !== SL.to || nw !== SL.wh;
-    Object.assign(SL, { from: nf, to: nt, wh: nw, seller: val('slSel'), method: val('slMethod'), status: val('slStatus'), doctor: val('slDoc'), client: val('slClient').trim(), no: val('slNo').trim(), q: val('slQ').trim(), page: 1 });
+    Object.assign(SL, { from: nf, to: nt, wh: nw, seller: val('slSel'), method: val('slMethod'), status: val('slStatus'), doctor: val('slDoc'), origin: val('slOrigin'), client: val('slClient').trim(), no: val('slNo').trim(), q: val('slQ').trim(), page: 1 });
     reload ? renderSales2(true) : slDraw();
   });
   ['slClient', 'slNo', 'slQ'].forEach(id => on(id, 'keydown', e => { if (e.key === 'Enter') $('slApply').click(); }));
-  on('slReset', 'click', () => { Object.assign(SL, { seller: '', method: '', status: '', doctor: '', client: '', no: '', q: '', page: 1 }); slDraw(); });
+  on('slReset', 'click', () => { Object.assign(SL, { seller: '', method: '', status: '', doctor: '', origin: '', client: '', no: '', q: '', page: 1 }); slDraw(); });
   on('slPer', 'change', e => { SL.per = +e.target.value; SL.page = 1; slDraw(); });
   on('slExport', 'click', () => anCsv(`cheki_${SL.from}_${SL.to}.csv`, ['№ чека', 'Дата', 'Магазин', 'Продавец', 'Врач', 'Товар', 'Артикул', 'Размер', 'Штрихкод', 'Кол-во', 'Цена', 'Скидка', 'Сумма позиции', 'Итого чека', 'Способ оплаты', 'Статус', 'Клиент', 'Телефон', 'Карта'],
     rows.flatMap(r => (r.items.length ? r.items : [{}]).map(i => [r.no, dushTime(r.at, true), r.shop, r.seller, r.doctor, i.name, i.sku, i.size, i.barcode, i.qty, i.price, i.disc, i.sum, r.total, r.pays.map(p => `${p.label} ${p.amount}`).join(' + '), (SL_ST[r.status] || [r.status])[0] + (r.edited ? ' (изменён)' : ''), r.client && r.client.name, r.client && r.client.phone, r.client && r.client.card]))));
@@ -399,9 +402,13 @@ const SL_ORIGINS = new Map([
   ['walk_in','Проходил мимо'], ['search','Поиск в интернете'], ['school','Школа / детсад'],
   ['pharmacy','Аптека'], ['outreach','Выездная встреча'], ['other','Другое'],
   ['declined','Не ответил'], ['skipped','Кассир пропустил'],
+  ['__missing','Нет данных'],
 ]);
+function slOriginKey(r) {
+  return SL_ORIGINS.has(r.acquisitionChannel) ? r.acquisitionChannel : '__missing';
+}
 function slOrigin(r) {
-  return SL_ORIGINS.get(r.acquisitionChannel) || 'Нет данных';
+  return SL_ORIGINS.get(slOriginKey(r));
 }
 function slSide(r) {
   const st = SL_ST[r.status] || [r.status, 'gr'];

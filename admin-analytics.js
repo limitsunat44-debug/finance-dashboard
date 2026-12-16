@@ -349,7 +349,9 @@ function slDraw() {
         <td class="r tnum"><b>${anS(r.total)}</b>${r.disc > 0 ? `<div class="muted sm">скидка ${anS(r.disc)}</div>` : ''}</td>
         <td>${r.pays.map(p => `<div class="nw">${rtPayIc(p.label)} ${esc(p.label)}${r.pays.length > 1 ? ` <span class="muted sm">${anS(p.amount)}</span>` : ''}</div>`).join('') || '—'}</td>
         <td>${esc(r.seller || '—')}</td><td>${r.doctor ? esc(r.doctor) : '<span class="muted">—</span>'}</td>
-        <td>${r.client ? esc(r.client.name || r.client.phone || 'карта') : '<span class="muted">—</span>'}</td>
+        <td>${r.client ? esc(r.client.name || r.client.phone || 'карта') : '<span class="muted">—</span>'}
+          <div class="sm"><span class="muted">Откуда узнали: </span>${esc(slOrigin(r))}</div>
+          ${r.repeatPurchase === true ? '<div class="sm">Повторная покупка</div>' : ''}</td>
         <td><span class="an-st ${st[1]}">${st[0]}</span>${r.edited ? '<div><span class="an-st gr sm2">изменён</span></div>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="tbl-empty">За выбранный период чеков нет</td></tr>'}</tbody></table></div>
       <div class="an-pager"><span class="muted">Показано ${rows.length ? (SL.page - 1) * SL.per + 1 : 0}–${Math.min(rows.length, SL.page * SL.per)} из ${rows.length} · на сумму ${anS(fsum)}</span><span class="an-pages">${pagesBtns}</span>
         <label class="muted">Показывать по <select class="fselect an-per" id="slPer">${[10, 20, 50, 100].map(n => `<option ${SL.per === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
@@ -392,6 +394,15 @@ async function slEdit(r) {
     mo.observe(document.body, { childList: true });
   } catch (e) { alert('Не удалось открыть чек: ' + e.message); if (btn) { btn.disabled = false; btn.textContent = '✏️ Редактировать'; } }
 }
+const SL_ORIGINS = new Map([
+  ['doctor','Врач'], ['instagram','Instagram'], ['friends','Знакомые'], ['whatsapp','WhatsApp'],
+  ['walk_in','Проходил мимо'], ['search','Поиск в интернете'], ['school','Школа / детсад'],
+  ['pharmacy','Аптека'], ['outreach','Выездная встреча'], ['other','Другое'],
+  ['declined','Не ответил'], ['skipped','Кассир пропустил'],
+]);
+function slOrigin(r) {
+  return SL_ORIGINS.get(r.acquisitionChannel) || 'Нет данных';
+}
 function slSide(r) {
   const st = SL_ST[r.status] || [r.status, 'gr'];
   const kv = (k, v) => `<div class="an-kvr"><span>${k}</span><b>${v}</b></div>`;
@@ -407,7 +418,10 @@ function slSide(r) {
     <div class="an-stbox ${st[1]}"><span>${r.status === 'paid' ? '✓' : r.status === 'voided' ? '✕' : '↩'}</span><div><b>${r.status === 'paid' ? 'Продажа оплачена' : st[0]}</b><small>${dushTime(r.at, true)} · ${esc(r.shop)}</small></div><em class="an-st ${st[1]}">${st[0]}</em></div>
     <div class="an-sbtns"><button class="btn btn-ghost" id="slCopy">⧉ Копировать №</button>${r.status !== 'voided' ? '<button class="btn" id="slEdit">✏️ Редактировать</button>' : ''}</div>
     <h4>Информация о чеке</h4>
-    ${kv('№ чека', esc(r.no || '—'))}${kv('Дата и время', dushTime(r.at, true))}${kv('Магазин', esc(r.shop))}${kv('Продавец', esc(r.seller || '—'))}${kv('Врач (если был)', esc(r.doctor || '—'))}${kv('Источник', r.source === 'pos' ? 'Касса РМК' : esc(r.source || '—'))}
+    ${kv('№ чека', esc(r.no || '—'))}${kv('Дата и время', dushTime(r.at, true))}${kv('Магазин', esc(r.shop))}${kv('Продавец', esc(r.seller || '—'))}${kv('Врач (если был)', esc(r.doctor || '—'))}
+    ${kv('Откуда узнали о нас', esc(slOrigin(r)))}
+    ${r.repeatPurchase === true ? kv('Повторная покупка', 'Да') : ''}
+    ${kv('Источник чека', r.source === 'pos' ? 'Касса РМК' : esc(r.source || '—'))}
     <h4>Товары · ${fmtInt(r.qty)} шт.</h4>
     ${r.items.map(i => `<div class="an-pcard${retBc.has(i.barcode) ? ' ret' : ''}">${i.photo ? `<img src="${esc(i.photo)}" alt="">` : '<span class="an-noimg big">👟</span>'}<div><b>${esc(i.name)}</b>${i.sku ? `<small>Артикул: ${esc(i.sku)}</small>` : ''}${i.size ? `<small>Размер: ${esc(i.size)}</small>` : ''}${i.barcode ? `<small class="mono">${esc(i.barcode)}</small>` : ''}<small>${fmtInt(i.qty)} × ${anS(i.price)}${i.disc > 0 ? ` · скидка ${anS(i.disc)}${i.discPct ? ` (${Math.round(i.discPct)}%)` : ''}` : ''}</small>${retBc.has(i.barcode) ? '<small class="red">↩ возвращён</small>' : ''}<em>${anS(i.sum)}</em></div></div>`).join('') || '<div class="muted sm">Состав чека не найден</div>'}
     <h4>Оплата</h4>

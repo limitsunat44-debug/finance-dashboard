@@ -67,7 +67,7 @@ function spayRender() {
       ${card('%', 'v', 'Бонусы от продаж', `${spayN(t.bonus)} <small>с.</small>`, net > 0 ? `в среднем ${(t.bonus / net * 100).toFixed(1)}%` : '')}
       ${card('🩺', 'a', `Диагностика <small>(${spayN(d.rates && d.rates.diag)} с.)</small>`, `${spayN(t.diagBonus)} <small>с.</small>`, d.dsError ? '⚠ ОртоCRM недоступна' : `${fmtInt(t.diagCount || 0)} диагностик`)}
       ${card('💼', 'a', 'Оклады', `${spayN(t.salary)} <small>с.</small>`, d.months > 1 ? `за ${d.months} мес.` : 'за месяц')}
-      ${card('✓', 'gr', 'Выплачено', `${spayN(t.paidOut)} <small>с.</small>`, 'попадает в расходы')}
+      ${card('✓', 'gr', 'Выплачено за месяц' + (d.months > 1 ? 'ы' : ''), `${spayN(t.paidOut)} <small>с.</small>`, 'за все дни выбранных месяцев')}
       ${card('≡', 'g', 'Всего к выплате', `${spayN(t.rest)} <small>с.</small>`, `начислено ${spayN(t.total)} с.`, true)}
     </div>
     <div class="spay-card">
@@ -93,6 +93,9 @@ function spayTableHtml() {
     const st = SPAY_ST[x.status] || SPAY_ST.none;
     const net = (x.sales || 0) - (x.returns || 0);
     const r = esc(x.sellerRef);
+    const payments = x.payouts || [];
+    const locked = payments.length && !payments.some(p => p.from === d.from && p.to === d.to);
+    const paidDates = [...new Set(payments.filter(p=>p.from && p.to).map(p=>docFmtDate(p.from)+' – '+docFmtDate(p.to)))];
     return `<tr data-ref="${r}">
       <td class="c muted">${i + 1}</td>
       <td><button class="spay-who" data-open="${r}" title="Открыть карточку сотрудника">
@@ -110,7 +113,8 @@ function spayTableHtml() {
       <td class="r tnum ${x.extraBonus > 0.005 ? 'pos strong' : 'muted'}" title="Выплачено сверх расчёта — считается дополнительным бонусом">${x.extraBonus > 0.005 ? '+' + spayN(x.extraBonus) : '—'}</td>
       <td class="r"><input class="spay-inp" type="number" min="0" step="50" data-k="salary" data-ref="${r}" value="${x.salaryMonthly || 0}" title="Оклад в месяц">${d.months > 1 ? `<div class="spay-hint">×${d.months} = ${spayN(x.salary)}</div>` : ''}</td>
       <td class="r tnum strong">${spayN(x.total)}</td>
-      <td class="r"><input class="spay-inp" type="number" min="0" step="1" data-k="paid" data-ref="${r}" value="${x.paidOut || 0}" title="Выплачено за период — изменение создаёт/правит расход"></td>
+      <td class="r">${locked ? `<b class="tnum" title="Для исправления выберите исходный период выплаты">${spayN(x.paidOut)}</b>` : `<input class="spay-inp" type="number" min="0" step="0.01" data-k="paid" data-ref="${r}" value="${x.paidOut || 0}" title="Сумма за выбранные месяцы. Корректировка изменит только выплаты за текущий период.">`}
+        ${paidDates.map(v=>`<div class="muted" style="white-space:nowrap;font-size:11px">${esc(v)}</div>`).join('')}</td>
       <td class="r tnum strong ${x.rest > 0.005 ? 'pos' : 'muted'}">${spayN(x.rest)}</td>
       <td class="c"><span class="spay-st ${st[1]}">${st[0]}</span></td>
       <td class="c"><div class="spay-act">
@@ -121,22 +125,22 @@ function spayTableHtml() {
   return `<div class="tbl-wrap spay-wrap"><table class="tbl spay-tbl">
     <thead>
       <tr><th rowspan="2" class="c">#</th><th rowspan="2">Сотрудник</th><th rowspan="2" class="r">Продажи<br><small>с учётом скидки</small></th><th rowspan="2" class="c">Чеки</th><th rowspan="2" class="r">Возвраты</th><th rowspan="2" class="r">Чистые<br>продажи</th>
-        <th colspan="4" class="c grp">Бонусы</th><th rowspan="2" class="r">Оклад<br><small>в месяц</small></th><th rowspan="2" class="r">Всего<br>начислено</th><th rowspan="2" class="r">Выплачено</th><th rowspan="2" class="r">Остаток<br>к выплате</th><th rowspan="2" class="c">Статус</th><th rowspan="2" class="c">Действия</th></tr>
+        <th colspan="4" class="c grp">Бонусы</th><th rowspan="2" class="r">Оклад<br><small>в месяц</small></th><th rowspan="2" class="r">Всего<br>начислено</th><th rowspan="2" class="r">Выплачено<br><small>за месяц${d.months > 1 ? "ы" : ""}</small></th><th rowspan="2" class="r">Остаток<br>к выплате</th><th rowspan="2" class="c">Статус</th><th rowspan="2" class="c">Действия</th></tr>
       <tr><th class="c grp">%</th><th class="r grp">От продаж</th><th class="r grp">Диагностика<br><small>${spayN(d.rates && d.rates.diag)} с./шт</small></th><th class="r grp">Доп. бонус<br><small>сверх расчёта</small></th></tr>
     </thead>
     <tbody>${tr || `<tr><td colspan="16" class="tbl-empty">Нет данных за период</td></tr>`}</tbody>
     <tfoot><tr class="spay-total"><td></td><td>Итого</td><td class="r tnum">${spayN(sum('sales'))}</td><td class="c tnum">${fmtInt(sum('receipts'))}</td><td class="r tnum neg">${spayN(sum('returns'))}</td><td class="r tnum">${spayN(sum('sales') - sum('returns'))}</td><td></td><td class="r tnum">${spayN(sum('bonus'))}</td><td class="r tnum">${spayN(sum('diagBonus'))}</td><td class="r tnum pos">${sum('extraBonus') > 0.005 ? '+' + spayN(sum('extraBonus')) : '—'}</td><td class="r tnum">${spayN(sum('salary'))}</td><td class="r tnum">${spayN(sum('total'))}</td><td class="r tnum">${spayN(sum('paidOut'))}</td><td class="r tnum pos">${spayN(sum('rest'))}</td><td></td><td></td></tr></tfoot>
   </table></div>
-  ${d.dsError ? `<div class="spay-warn">Диагностики из ОртоCRM не загрузились: ${esc(d.dsError)}</div>` : ''}<div class="spay-note">Диагностика: завершённые визиты. Для Шарипова Ахрора с 01.12.2026 источник OrtoDoc, для остальных сотрудников — DocSales. % бонуса — для новых чеков (уже начисленные не пересчитываются). Оклад — сумма в месяц. «Выплачено» можно исправить вручную: разница сама добавится или уберётся из расходов. Выплачено больше расчёта — разница показывается как «Доп. бонус», а не минус. Каждая выплата попадает в «Финансы → Расходы», категория «Зарплаты».</div>`;
+  ${d.dsError ? `<div class="spay-warn">Диагностики из ОртоCRM не загрузились: ${esc(d.dsError)}</div>` : ''}<div class="spay-note">Диагностика: завершённые визиты. Для Шарипова Ахрора с 01.12.2026 источник OrtoDoc, для остальных сотрудников — DocSales. % бонуса — для новых чеков (уже начисленные не пересчитываются). Оклад — сумма в месяц. Продажи и диагностики считаются за выбранные дни. Из начислений вычитаются все выплаты за выбранные месяцы. Для исправления суммы выберите исходные даты выплаты. Каждая выплата попадает в «Финансы → Расходы», категория «Зарплаты».</div>`;
 }
 
 function spayPayoutsHtml() {
   const list = [];
   for (const x of spayRows()) for (const p of (x.payouts || [])) list.push({ ...p, name: x.sellerName, shop: x.shopName, ref: x.sellerRef });
   list.sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  if (!list.length) return `<div class="tbl-empty" style="padding:28px">Выплат за период нет</div>`;
-  return `<div class="tbl-wrap"><table class="tbl spay-tbl"><thead><tr><th>Дата</th><th>Сотрудник</th><th>Магазин</th><th class="r">Сумма</th><th>Комментарий</th><th>Кто</th><th class="c">Расход</th><th></th></tr></thead><tbody>
-    ${list.map(p => `<tr><td>${spayDT(p.at)}</td><td><button class="spay-link" data-open="${esc(p.ref)}">${esc(p.name || '')}</button></td><td>${esc(spayShop(p.shop))}</td><td class="r tnum strong">${spayN(p.amount)}</td><td class="muted">${esc(p.note || '—')}</td><td class="muted">${esc(p.by || '—')}</td><td class="c">${p.expenseId ? '<span class="spay-st paid">в расходах</span>' : '—'}</td><td class="c"><button class="btn btn-ghost btn-sm" data-delpay="${esc(p.id)}" title="Удалить выплату и расход">✕</button></td></tr>`).join('')}
+  if (!list.length) return `<div class="tbl-empty" style="padding:28px">За выбранные месяцы выплат нет</div>`;
+  return `<div class="tbl-wrap"><table class="tbl spay-tbl"><thead><tr><th>Дата выдачи</th><th>За период</th><th>Сотрудник</th><th>Магазин</th><th class="r">Сумма</th><th>Комментарий</th><th>Кто</th><th class="c">Расход</th><th></th></tr></thead><tbody>
+    ${list.map(p => `<tr><td>${spayDT(p.at)}</td><td>${p.from && p.to ? esc(docFmtDate(p.from) + " – " + docFmtDate(p.to)) : "—"}</td><td><button class="spay-link" data-open="${esc(p.ref)}">${esc(p.name || '')}</button></td><td>${esc(spayShop(p.shop))}</td><td class="r tnum strong">${spayN(p.amount)}</td><td class="muted">${esc(p.note || '—')}</td><td class="muted">${esc(p.by || '—')}</td><td class="c">${p.expenseId ? '<span class="spay-st paid">в расходах</span>' : '—'}</td><td class="c"><button class="btn btn-ghost btn-sm" data-delpay="${esc(p.id)}" title="Удалить выплату и расход">✕</button></td></tr>`).join('')}
   </tbody></table></div>`;
 }
 
@@ -201,7 +205,7 @@ async function spaySaveField(inp) {
     if (k === 'sales') await posApi('?action=staff-sales-set', { method: 'POST', body: JSON.stringify({ sellerRef: x.sellerRef, sellerName: x.sellerName, from: SPAY.from, to: SPAY.to, sales: Math.abs(v - x.salesOrig) < 0.005 ? null : v, by: spayBy() }) });
     else if (k === 'rate') await posApi('?action=bonus-rate-set', { method: 'POST', body: JSON.stringify({ sellerRef: x.sellerRef, sellerName: x.sellerName, ratePct: v, by: spayBy() }) });
     else if (k === 'salary') await posApi('?action=staff-salary-set', { method: 'POST', body: JSON.stringify({ sellerRef: x.sellerRef, sellerName: x.sellerName, salary: v, by: spayBy() }) });
-    else await posApi('?action=staff-paid-set', { method: 'POST', body: JSON.stringify({ sellerRef: x.sellerRef, sellerName: x.sellerName, from: SPAY.from, to: SPAY.to, paid: v, by: spayBy() }) });
+    else await posApi('?action=staff-paid-set', { method: 'POST', body: JSON.stringify({ sellerRef: x.sellerRef, sellerName: x.sellerName, from: SPAY.from, to: SPAY.to, paid: v, expectedPaid: x.paidOut, by: spayBy() }) });
     spayToast(k === 'sales' ? `Выручка за период: ${spayN(v)} с. — бонус пересчитан` : k === 'rate' ? `% бонуса сохранён: ${v}% (для новых чеков)` : k === 'salary' ? `Оклад сохранён: ${spayN(v)} с.` : 'Выплачено обновлено, расходы исправлены');
     await renderBonuses(true);
   } catch (e) { spayToast('Ошибка: ' + (e.message || e)); inp.value = inp.dataset.orig; inp.disabled = false; inp.classList.remove('saving'); }
@@ -230,7 +234,7 @@ function spayPayModal(ref) {
       <div><span>Диагностика</span><b>${spayN(x.diagBonus || 0)} с.</b></div>
       <div><span>Оклад</span><b>${spayN(x.salary)} с.</b></div>
       ${x.extraBonus > 0.005 ? `<div><span>Доп. бонус</span><b>+${spayN(x.extraBonus)} с.</b></div>` : ''}
-      <div><span>Уже выплачено</span><b>${spayN(x.paidOut)} с.</b></div>
+      <div><span>Выплачено за выбранные месяцы</span><b>${spayN(x.paidOut)} с.</b></div>
       <div class="hl"><span>Остаток</span><b>${spayN(x.rest)} с.</b></div>
     </div>
     <label class="spay-lbl">Сумма выплаты, с.</label>
@@ -308,7 +312,7 @@ function spayProfRender() {
     <div class="spay-minis">
       ${mini('Продажи', spayN(s.sales) + ' с.', 'g')}${mini('Чеков', fmtInt(s.receipts || 0))}${mini('Возвраты', spayN(s.returns) + ' с.', 'r')}${mini('Чистые', spayN(s.net) + ' с.', 'b')}${mini('Средний чек', spayN(s.avgReceipt) + ' с.')}${mini('Товаров продано', fmtInt(s.items || 0))}
       ${x.diagCount != null ? mini('Диагностик', fmtInt(x.diagCount) + ' · ' + spayN(x.diagBonus) + ' с.', 'a') : ''}
-      ${x.total != null ? (x.extraBonus > 0.005 ? mini('Доп. бонус', '+' + spayN(x.extraBonus) + ' с.', 'g') : '') + mini('Всего начислено', spayN(x.total) + ' с.', 'v') + mini('Остаток к выплате', spayN(x.rest) + ' с.', 'a') : ''}
+      ${x.total != null ? (x.extraBonus > 0.005 ? mini('Доп. бонус', '+' + spayN(x.extraBonus) + ' с.', 'g') : '') + mini('Всего начислено', spayN(x.total) + ' с.', 'v') + mini('Выплачено за выбранные месяцы', spayN(x.paidOut) + ' с.', 'g') + mini('Остаток к выплате', spayN(x.rest) + ' с.', 'a') : ''}
     </div>
     <div class="spay-tabs sm">${tabs.map(([k, l]) => `<button class="spay-tab ${SPAY.profTab === k ? 'on' : ''}" data-pt="${k}">${l}</button>`).join('')}</div>
     <div class="spay-pbody">${body}</div>`;
@@ -341,7 +345,7 @@ function spayDrawChart(days) {
 function spayCsv() {
   const rows = spayRows();
   if (!rows.length) { spayToast('Нет данных для экспорта'); return; }
-  const head = ['Сотрудник', 'Магазин', 'Продажи', 'Чеки', 'Возвраты', 'Чистые продажи', '% бонуса', 'Бонус', 'Диагностик', 'Бонус диагн.', 'Доп. бонус', 'Оклад', 'Всего начислено', 'Выплачено', 'Остаток', 'Статус'];
+  const head = ['Сотрудник', 'Магазин', 'Продажи', 'Чеки', 'Возвраты', 'Чистые продажи', '% бонуса', 'Бонус', 'Диагностик', 'Бонус диагн.', 'Доп. бонус', 'Оклад', 'Всего начислено', 'Выплачено за выбранные месяцы', 'Остаток', 'Статус'];
   const data = rows.map(x => [x.sellerName, spayShop(x.shopName), x.sales, x.receipts, x.returns, (x.sales || 0) - (x.returns || 0), x.ratePct, x.bonus, x.diagCount, x.diagBonus, x.extraBonus || 0, x.salary, x.total, x.paidOut, x.rest, (SPAY_ST[x.status] || SPAY_ST.none)[0]]);
   const csv = '\uFEFF' + [head, ...data].map(r => r.map(c => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(';')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
